@@ -1,7 +1,7 @@
 {
   "name": "C'est les ténèbres",
   "description": "Accessibilité dans Penpot : contraste WCAG/APCA avec suggestions tirées de vos bibliothèques, simulateur de vision, typographie, cibles tactiles, ordre de focus, repères, titres, texte alternatif, annotations et rapport.",
-  "version": "1.0.0",,
+  "version": 2,
   "code": "plugin.js",
   "icon": "icon.png",
   "permissions": [
