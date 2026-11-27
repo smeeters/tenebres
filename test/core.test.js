@@ -55,5 +55,46 @@ t('typo : 11px échec, justifié', () => {
   assert(i.some(x => x.level === 'fail')); assert(i.some(x => /justifié/.test(x.msg)));
 });
 t('regex interactif', () => { assert(A.INTERACTIVE_RE.test('Button/Primary')); assert(A.INTERACTIVE_RE.test('btn-close')); assert(!A.INTERACTIVE_RE.test('Background')); });
+
+// ---------- paires connues supplémentaires ----------
+t('ratio #595959/#fff ≈ 7.00 (limite AAA texte normal)', () => near(A.contrastRatio(h('#595959'), h('#fff')), 7.00, 0.01));
+t('ratio #0000EE/#fff ≈ 9.40 (bleu lien classique)', () => near(A.contrastRatio(h('#0000EE'), h('#fff')), 9.40, 0.01));
+
+// ---------- allCriteria ----------
+t('allCriteria : 4.6 passe AA normal mais pas AAA, large AA+AAA, UI ok', () => {
+  const c = A.allCriteria(4.6);
+  assert(c.normal.AA && !c.normal.AAA);
+  assert(c.large.AA && c.large.AAA);
+  assert(c.ui.AA);
+});
+t('allCriteria : 3.2 échoue en texte normal mais passe en large et UI', () => {
+  const c = A.allCriteria(3.2);
+  assert(!c.normal.AA); assert(c.large.AA && !c.large.AAA); assert(c.ui.AA);
+});
+
+// ---------- thresholdsFor ----------
+t('thresholdsFor : ui=3/3, large=3/4.5, normal=4.5/7', () => {
+  assert.deepStrictEqual(A.thresholdsFor({ kind: 'ui' }), { AA: 3, AAA: 3 });
+  assert.deepStrictEqual(A.thresholdsFor({ large: true }), { AA: 3, AAA: 4.5 });
+  assert.deepStrictEqual(A.thresholdsFor({}), { AA: 4.5, AAA: 7 });
+});
+
+// ---------- nearestPassing / suggestFix ----------
+t('nearestPassing : écarte les couleurs qui ne passent pas le seuil', () => {
+  const cands = [{ name: 'trop-clair', color: h('#cccccc') }, { name: 'ok', color: h('#595959') }];
+  const best = A.nearestPassing(h('#777777'), h('#fff'), cands, 4.5);
+  assert.strictEqual(best.name, 'ok');
+});
+t('nearestPassing : null si aucune couleur ne passe', () => {
+  const cands = [{ name: 'trop-clair', color: h('#cccccc') }];
+  assert.strictEqual(A.nearestPassing(h('#777777'), h('#fff'), cands, 4.5), null);
+});
+t('suggestFix : choisit la plus proche (OKLab) parmi celles qui passent AA', () => {
+  const cands = [{ name: 't1', color: h('#595959') }, { name: 't2', color: h('#000000') }, { name: 't3', color: h('#777777') }];
+  const r = A.suggestFix(h('#777777'), h('#fff'), cands, {});
+  assert.strictEqual(r.aa.name, 't1'); // #595959 est la plus proche de #777777 parmi celles qui passent AA
+  assert.strictEqual(r.aaa.name, 't1'); // et passe aussi AAA (7:1 pile)
+});
+
 console.log(`\n${n} tests OK`);
 

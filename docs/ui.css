@@ -83,6 +83,26 @@ button.pill[aria-pressed=true]{background:var(--lantern);color:var(--night)}
 .cell b{font-size:13px}
 .cell.f b{color:var(--fail)}.cell.p b{color:var(--pass)}
 .cell.me{box-shadow:inset 0 0 0 2px var(--lantern)}
+
+/* ---------- Critères combinés (normal / large / UI) ---------- */
+.crit{display:flex;flex-direction:column;gap:6px}
+.crow{display:grid;grid-template-columns:84px 1fr 1fr;gap:6px;align-items:center;border-radius:9px;padding:2px}
+.crow.me{box-shadow:inset 0 0 0 2px var(--lantern)}
+.clabel{font-size:12px;color:var(--dim)}
+
+/* ---------- Couleur corrigée suggérée ---------- */
+.suggest-row{display:flex;align-items:center;gap:10px;padding:6px 0}
+.suggest-row+.suggest-row{border-top:1px solid var(--line)}
+.chip.sm2{width:22px;height:22px;border-radius:7px;flex:none;border:1px solid var(--line)}
+
+/* ---------- Comparaison Dark/Light ---------- */
+#c-theme select{min-width:0}
+
+/* ---------- Rapport ---------- */
+.rtable{width:100%;border-collapse:collapse;font-size:13px}
+.rtable th{text-align:left;color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.03em;padding:0 8px 6px;font-weight:700}
+.rtable td{padding:6px 8px;border-top:1px solid var(--line);max-width:0}
+.rtable td:nth-child(2){max-width:140px}
 .ascale{position:relative;height:14px;display:flex}
 .ascale i{height:100%}
 .ascale i:first-child{border-radius:999px 0 0 999px}.ascale i:last-of-type{border-radius:0 999px 999px 0}

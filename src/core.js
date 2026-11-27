@@ -267,10 +267,57 @@
     return { sorted, issues };
   }
 
+  // ---------- Critères combinés (normal / large / UI) ----------
+  /** Les 3 jeux de seuils WCAG pour un même ratio, en un seul appel. */
+  function allCriteria(ratio) {
+    return {
+      normal: wcagResults(ratio, { kind: 'text', large: false }),
+      large: wcagResults(ratio, { kind: 'text', large: true }),
+      ui: wcagResults(ratio, { kind: 'ui' }),
+    };
+  }
+
+  /** Seuils AA/AAA pour un critère donné, indépendamment d'un ratio mesuré. */
+  function thresholdsFor(opts) {
+    opts = opts || {};
+    if (opts.kind === 'ui') return { AA: 3, AAA: 3 };
+    const large = !!opts.large;
+    return { AA: large ? 3 : 4.5, AAA: large ? 4.5 : 7 };
+  }
+
+  // ---------- Suggestion de couleur (tokens / bibliothèque) ----------
+  function oklabDistance(c1, c2) {
+    const o1 = rgbToOklab(c1), o2 = rgbToOklab(c2);
+    return Math.hypot(o1.L - o2.L, o1.a - o2.a, o1.b - o2.b);
+  }
+
+  /**
+   * Parmi `candidates` ([{..., color}]), la plus proche (OKLab) de `target` dont le contraste
+   * face à `other` atteint au moins `minRatio`. Renvoie null si aucune ne passe.
+   */
+  function nearestPassing(target, other, candidates, minRatio) {
+    let best = null, bestDist = Infinity;
+    for (const cand of candidates || []) {
+      if (!cand || !cand.color) continue;
+      const r = contrastRatio(cand.color, other);
+      if (r + 1e-9 < minRatio) continue;
+      const d = oklabDistance(cand.color, target);
+      if (d < bestDist) { bestDist = d; best = cand; }
+    }
+    return best;
+  }
+
+  /** Suggestions AA puis AAA parmi `candidates`, pour le critère `opts` ({kind, large}). */
+  function suggestFix(target, other, candidates, opts) {
+    const t = thresholdsFor(opts);
+    return { aa: nearestPassing(target, other, candidates, t.AA), aaa: nearestPassing(target, other, candidates, t.AAA) };
+  }
+
   const api = {
     parseHex, toHex, blend, luminance, contrastRatio, isLargeText, wcagResults, apcaLc,
     rgbToOklab, oklchToRgb, simulateColor, simulatePixels, CVD, VISION_TYPES,
     checkTargets, TARGET_AA, TARGET_AAA, INTERACTIVE_RE, checkTypography, checkHeadings,
+    allCriteria, thresholdsFor, oklabDistance, nearestPassing, suggestFix,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.A11Y = api;

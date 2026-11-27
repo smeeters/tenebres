@@ -310,6 +310,81 @@ async function exportBehind(id) {
 function getSetting(k, d) { try { const v = penpot.localStorage.getItem(k); return v == null || v === '' ? d : v; } catch (e) { return d; } }
 function setSetting(k, v) { try { penpot.localStorage.setItem(k, v); } catch (e) { /* noop */ } }
 
+// ---------------------------------------------------------------- couleur corrigée (tokens / bibliothèque)
+/** Couleurs disponibles pour une suggestion : tokens actifs + couleurs de bibliothèque. Lecture seule. */
+function colorCandidates() {
+  const out = [];
+  const lib = penpot.library && penpot.library.local;
+  if (!lib) return out;
+  try {
+    (lib.colors || []).forEach(c => {
+      const col = A11Y.parseHex(c.color); if (!col) return;
+      col.a = c.opacity == null ? 1 : c.opacity;
+      out.push({ name: c.name || c.color, color: col, source: 'library' });
+    });
+  } catch (e) { /* bibliothèque indisponible */ }
+  try {
+    const cat = lib.tokens;
+    (cat && cat.sets || []).filter(s => s.active).forEach(set => {
+      (set.tokens || []).filter(t => t.type === 'color').forEach(t => {
+        const col = A11Y.parseHex(t.resolvedValue || t.value); if (!col) return;
+        out.push({ name: `${set.name} / ${t.name}`, color: col, source: 'token' });
+      });
+    });
+  } catch (e) { /* tokens indisponibles */ }
+  return out;
+}
+
+/** Remplace le remplissage (ou le trait, si pas de remplissage) d'un calque par une couleur unie. */
+function applyColorTo(id, hex) {
+  const s = byId(id); if (!s) throw new Error('Calque introuvable');
+  const c = A11Y.parseHex(hex); if (!c) throw new Error('Couleur invalide');
+  const out = A11Y.toHex(c);
+  const fills = Array.isArray(s.fills) ? s.fills : [];
+  if (fills.length || isText(s) || !(Array.isArray(s.strokes) && s.strokes.length)) {
+    s.fills = [{ fillColor: out, fillOpacity: 1 }];
+  } else {
+    s.strokes = s.strokes.map(st => ({ ...st, strokeColor: out, strokeOpacity: 1, strokeColorGradient: null }));
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- thèmes de tokens (Dark/Light…)
+function listThemes() {
+  const cat = penpot.library && penpot.library.local && penpot.library.local.tokens;
+  if (!cat) return [];
+  return (cat.themes || []).map(t => ({ id: t.id, name: t.name, group: t.group }));
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/**
+ * Mesure le contraste de la paire courante sous deux thèmes de tokens, puis restaure l'état
+ * d'activation d'origine de tous les sets (try/finally) — rien n'est laissé modifié.
+ */
+async function compareThemes(themeAId, themeBId, pairDesc) {
+  const cat = penpot.library && penpot.library.local && penpot.library.local.tokens;
+  if (!cat) throw new Error('Aucun token dans ce fichier');
+  const themeA = cat.getThemeById(themeAId), themeB = cat.getThemeById(themeBId);
+  if (!themeA || !themeB) throw new Error('Thème introuvable (rechargez le plugin)');
+  const snapshot = cat.sets.map(s => ({ id: s.id, active: s.active }));
+  const activate = (theme) => {
+    const ids = new Set(theme.activeSets.map(s => s.id));
+    cat.sets.forEach(s => { if (s.active !== ids.has(s.id)) s.active = ids.has(s.id); });
+  };
+  const measure = () => {
+    const fg = byId(pairDesc.fgId); if (!fg) throw new Error('Calque introuvable (la sélection a changé ?)');
+    const bg = pairDesc.bgId ? byId(pairDesc.bgId) : null;
+    return pairFor(fg, bg);
+  };
+  try {
+    activate(themeA); await wait(60); const a = measure();
+    activate(themeB); await wait(60); const b = measure();
+    return { a: { theme: themeA.name, ...a }, b: { theme: themeB.name, ...b } };
+  } finally {
+    snapshot.forEach(s => { const set = cat.getSetById(s.id); if (set && set.active !== s.active) set.active = s.active; });
+  }
+}
+
 // ---------------------------------------------------------------- messages
 const handlers = {
   init: () => ({ selection: describeSelection(), norm: getSetting('norm', 'wcag') }),
@@ -323,6 +398,10 @@ const handlers = {
   auditAll: ({ scope }) => auditAll(scope),
   setAlt: ({ id, alt, decorative }) => { const s = byId(id); if (s) { safeSet(s, 'alt', alt || ''); safeSet(s, 'decorative', decorative ? '1' : ''); } return true; },
   exportBehind: ({ id }) => exportBehind(id),
+  colorCatalog: () => colorCandidates(),
+  applyColor: ({ id, hex }) => applyColorTo(id, hex),
+  themeList: () => listThemes(),
+  compareThemes: ({ a, b, pair }) => compareThemes(a, b, pair),
 };
 
 penpot.ui.onMessage(async (msg) => {

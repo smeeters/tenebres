@@ -31,7 +31,7 @@ const select = id => call('select', { id });
 // ================================================================ état global
 const S = { view: 'contrast', norm: 'wcag', scope: 'selection', sel: null, R: null };
 const TOOLS = [
-  ['contrast', 'contrast', 'Contraste'], ['legibility', 'text_fields', 'Lisibilité'],
+  ['contrast', 'contrast', 'Contraste'], ['legibility', 'text_fields', 'Lisibilité'], ['report', 'description', 'Rapport'],
 ];
 $('#menu').innerHTML = TOOLS.map(([k, icn, l]) =>
   `<button data-go="${k}" title="${l}" aria-label="${l}">${ic(icn, 's')}<span class="lbl">${l}</span><span class="n" id="dot-${k}"></span></button>`).join('');
@@ -129,12 +129,22 @@ function renderContrast() {
       <div class="swatch"><span class="chip" style="background:${bgNow}"></span><div class="grow"><input id="c-bg" value="${bgNow}" maxlength="7" spellcheck="false" aria-label="Couleur du fond"><div class="sm trunc">Fond · ${esc(P.bgName || '')}</div></div></div></div>
       <div class="stage" style="background:${bgNow};color:${fgNow}"><span class="big">${esc(ti ? ti.text || P.fgName : P.fgName)}</span><span class="samp">${ti ? `${ti.size} px, graisse ${ti.weight}` : `Élément graphique${P.fgSource && P.fgSource !== 'remplissage' ? ' · couleur ' + P.fgSource : ''}`}</span></div>
       ${P.complex || P.partial ? `<div class="warnbox">${P.complex ? 'Fond en image ou dégradé : résultat approximatif.' : 'Le fond ne couvre pas entièrement l\'élément.'}${P.isText ? '<button class="text-btn" id="c-sample" style="align-self:flex-start;color:var(--warn)">Échantillonner les pixels du fond</button>' : ''}</div>` : ''}`;
-  let gauge;
+  let gauge, suggestOpts = null;
   if (T.kind === 'wcag') {
     const large = P.isText && P.text && P.text.large;
-    const cells = P.isText ? [['AA', large ? 3 : 4.5, true], ['AAA', large ? 4.5 : 7], ['UI', 3]] : [['UI', 3, true], ['AA', 4.5], ['AAA', 7]];
+    const applicable = !P.isText ? 'ui' : (large ? 'large' : 'normal');
+    const crit = A11Y.allCriteria(v);
+    const rows = [
+      ['normal', 'Texte normal'], ['large', 'Grand texte'], ['ui', 'Composants UI'],
+    ].map(([k, label]) => {
+      const r = crit[k], th = A11Y.thresholdsFor(k === 'ui' ? { kind: 'ui' } : { large: k === 'large' });
+      return `<div class="crow${k === applicable ? ' me' : ''}"><span class="clabel">${label}</span>
+        <span class="cell ${r.AA ? 'p' : 'f'}"><b>AA ${r.AA ? '✓' : '✗'}</b>${fr(th.AA, 1)}:1</span>
+        <span class="cell ${r.AAA ? 'p' : 'f'}"><b>AAA ${r.AAA ? '✓' : '✗'}</b>${fr(th.AAA, 1)}:1</span></div>`;
+    }).join('');
     gauge = `<div class="gauge"><div class="gmain"><div class="gval" style="color:${ok ? 'var(--pass)' : 'var(--fail)'}">${fr(v)}<small>:1</small></div><div class="sm">Ratio WCAG 2.2<br>${P.isText ? (large ? 'Texte large' : 'Texte normal') + ` · ${P.text ? P.text.size + ' px' : ''}` : 'Élément graphique (1.4.11)'}</div></div>
-      <div class="cells">${cells.map(([n, t, me]) => { const p = Math.floor(v * 100) / 100 >= t; return `<span class="cell ${p ? 'p' : 'f'}${me ? ' me' : ''}"><b>${n} ${p ? '✓' : '✗'}</b>${fr(t, 1)}:1</span>`; }).join('')}</div></div>`;
+      <div class="crit">${rows}</div></div>`;
+    if (!ok) { suggestOpts = { kind: P.isText ? 'text' : 'ui', large }; gauge += `<div class="gauge"><h3>Couleur corrigée suggérée</h3><div id="c-suggest"><div class="sm">Recherche en cours…</div></div></div>`; }
   } else {
     const lc = A11Y.apcaLc(A11Y.parseHex(fgNow), A11Y.parseHex(bgNow)), col = v >= T.rec ? 'var(--pass)' : v >= T.min ? 'var(--warn)' : 'var(--fail)';
     gauge = `<div class="gauge apca"><div class="gmain"><div class="gval" style="color:${col}">Lc ${v}</div><div class="sm">Score APCA · ${lc < 0 ? 'clair sur foncé' : 'foncé sur clair'}<br>${P.isText ? `Texte · ${P.text ? P.text.size + ' px, graisse ' + P.text.weight : ''}` : 'Icône ou forme'}</div></div>
@@ -143,12 +153,76 @@ function renderContrast() {
       <div class="alabels"><span style="left:7.5%">Bordures</span><span style="left:22.5%">Désactivé</span><span style="left:37.5%">Icônes</span><span style="left:52.5%">Texte court</span><span style="left:67.5%">Courant</span><span style="left:87.5%">Idéal</span></div>
       <div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill ${v >= T.min ? 'p' : 'f'}">${v >= T.min ? `Minimum Lc ${T.min} atteint` : `Minimum Lc ${T.min} : +${T.min - v}`}</span><span class="pill ${v >= T.rec ? 'p' : 'w'}">${v >= T.rec ? `Lc ${T.rec} recommandé atteint` : `Lc ${T.rec} recommandé : +${T.rec - v}`}</span></div></div>`;
   }
+  gauge += `<div class="gauge" id="c-theme"><h3>Vérifier Dark/Light</h3><div class="sm">Chargement des thèmes…</div></div>`;
   el.innerHTML = top + gauge;
   const fgI = $('#c-fg'), bgI = $('#c-bg');
   if (fgI) fgI.onchange = () => { const c = A11Y.parseHex(fgI.value.trim()); if (c) { C.edit = { ...(C.edit || {}), fg: A11Y.toHex(c) }; renderContrast(); } };
   if (bgI) bgI.onchange = () => { const c = A11Y.parseHex(bgI.value.trim()); if (c) { C.edit = { ...(C.edit || {}), bg: A11Y.toHex(c) }; renderContrast(); } };
   const sw = $('#c-swap'); if (sw) sw.onclick = () => { C.edit = { fg: P.bg, bg: P.fg, fgId: P.bgId, bgId: P.fgId, fgName: P.bgName, bgName: P.fgName }; renderContrast(); };
   const smp = $('#c-sample'); if (smp) smp.onclick = () => sampleBehind(P);
+  if (suggestOpts) renderSuggestion(P, suggestOpts);
+  renderThemeCompare(P, T);
+}
+
+// ---- couleur corrigée suggérée (tokens / bibliothèque) ----
+let catalogPromise = null;
+function getCatalog() {
+  if (!catalogPromise) catalogPromise = call('colorCatalog').catch(e => { catalogPromise = null; throw e; });
+  return catalogPromise;
+}
+async function renderSuggestion(P, opts) {
+  const box = $('#c-suggest'); if (!box) return;
+  try {
+    const candidates = await getCatalog();
+    if (!box.isConnected) return; // la vue a changé pendant le chargement
+    if (!candidates.length) { box.innerHTML = '<div class="sm">Aucun token ni couleur de bibliothèque trouvé dans ce fichier.</div>'; return; }
+    const target = A11Y.parseHex(P.fg), other = A11Y.parseHex(P.bg);
+    const fix = A11Y.suggestFix(target, other, candidates, opts);
+    if (!fix.aa && !fix.aaa) { box.innerHTML = '<div class="sm">Aucune couleur disponible n’atteint le contraste requis ici.</div>'; return; }
+    const sameAAA = fix.aa && fix.aaa && A11Y.toHex(fix.aa.color) === A11Y.toHex(fix.aaa.color);
+    const row = (pick, label) => !pick ? '' : `<div class="suggest-row"><span class="chip sm2" style="background:${A11Y.toHex(pick.color)}"></span>
+      <div class="grow"><b class="trunc">${esc(pick.name)}</b><div class="sm trunc">${label} · ${A11Y.toHex(pick.color)}</div></div>
+      <button class="text-btn" data-apply="${A11Y.toHex(pick.color)}">Appliquer</button></div>`;
+    box.innerHTML = row(fix.aa, 'Atteint AA') + (sameAAA ? '' : row(fix.aaa, 'Atteint AAA'));
+    box.querySelectorAll('[data-apply]').forEach(b => b.onclick = () => safe(async () => {
+      await call('applyColor', { id: P.fgId, hex: b.dataset.apply });
+      C.edit = null; toast('Couleur appliquée au calque'); analyze();
+    }));
+  } catch (e) { if (box.isConnected) box.innerHTML = `<div class="sm">⚠ ${esc(e.message)}</div>`; }
+}
+
+// ---- comparaison Dark / Light (thèmes de tokens) ----
+let themesPromise = null;
+function getThemes() {
+  if (!themesPromise) themesPromise = call('themeList').catch(e => { themesPromise = null; throw e; });
+  return themesPromise;
+}
+const themePick = { a: null, b: null };
+async function renderThemeCompare(P, T) {
+  const box = $('#c-theme'); if (!box) return;
+  try {
+    const themes = await getThemes();
+    if (!box.isConnected) return;
+    if (!themes.length) { box.innerHTML = '<h3>Vérifier Dark/Light</h3><div class="sm">Aucun thème de tokens dans ce fichier.</div>'; return; }
+    if (!themePick.a || !themes.some(t => t.id === themePick.a)) themePick.a = (themes.find(t => /dark|sombre|nuit/i.test(t.name)) || themes[0]).id;
+    if (!themePick.b || !themes.some(t => t.id === themePick.b)) themePick.b = (themes.find(t => /light|clair|jour/i.test(t.name) && t.id !== themePick.a) || themes.find(t => t.id !== themePick.a) || themes[0]).id;
+    const opt = sel => themes.map(t => `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+    box.innerHTML = `<h3>Vérifier Dark/Light</h3>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><select class="input grow" id="th-a">${opt(themePick.a)}</select><select class="input grow" id="th-b">${opt(themePick.b)}</select>
+      <button class="text-btn" id="th-go">Comparer</button></div><div id="th-res"></div>`;
+    $('#th-a').onchange = e => { themePick.a = e.target.value; };
+    $('#th-b').onchange = e => { themePick.b = e.target.value; };
+    $('#th-go').onclick = () => safe(async () => {
+      $('#th-res').innerHTML = '<div class="sm">Comparaison…</div>';
+      const { a, b } = await call('compareThemes', { a: themePick.a, b: themePick.b, pair: { fgId: P.fgId, bgId: P.bgId } });
+      const show = r => {
+        if (r.error) return `<span class="pill n">${esc(r.theme)} : ${esc(r.error)}</span>`;
+        const v2 = S.norm === 'apca' ? lcAbs(r.apca) : r.ratio, ok2 = passes(v2, T);
+        return `<span class="pill ${ok2 ? 'p' : 'f'}">${esc(r.theme)} · ${S.norm === 'apca' ? 'Lc ' + v2 : fr(v2) + ':1'}</span>`;
+      };
+      $('#th-res').innerHTML = `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${show(a)}${show(b)}</div>`;
+    });
+  } catch (e) { if (box.isConnected) box.innerHTML = `<h3>Vérifier Dark/Light</h3><div class="sm">⚠ ${esc(e.message)}</div>`; }
 }
 async function decodePng(bytes) {
   const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -193,6 +267,56 @@ RENDER.legibility = () => {
       buildIssues(); });
     ta.onchange = save; cb.onchange = save;
   });
+};
+
+// ================================================================ 7. RAPPORT
+function reportRows() {
+  const R = S.R; if (!R || R.needSel) return [];
+  const rows = [];
+  (R.contrast || []).forEach(r => {
+    if (r.error) { rows.push({ type: 'Contraste', nom: r.fgName, valeur: '—', statut: 'À vérifier' }); return; }
+    const large = r.isText && r.text && r.text.large;
+    rows.push({
+      type: 'Contraste', nom: r.text ? (r.text.text || r.fgName) : r.fgName,
+      valeur: `${fr(r.ratio)}:1 (seuil AA ${fr(A11Y.thresholdsFor(r.isText ? { large } : { kind: 'ui' }).AA, 1)}:1)`,
+      statut: r.result.AA ? (r.result.AAA ? 'AAA' : 'AA') : 'Échec',
+    });
+  });
+  (R.alt || []).forEach(a => {
+    rows.push({ type: 'Texte alternatif', nom: a.name, valeur: a.decorative ? 'Décorative' : (a.alt || '—'), statut: a.decorative || a.alt ? 'OK' : 'Manquant' });
+  });
+  return rows;
+}
+function toMarkdown(rows) {
+  const esc3 = v => String(v == null ? '' : v).replace(/\|/g, '\\|');
+  const head = '| Type | Nom | Valeur | Statut |\n|---|---|---|---|';
+  const lines = rows.map(r => `| ${esc3(r.type)} | ${esc3(r.nom)} | ${esc3(r.valeur)} | ${esc3(r.statut)} |`);
+  return [`# Rapport d'accessibilité — C'est les ténèbres`, '', `Généré le ${new Date().toLocaleDateString('fr-FR')} · portée : ${S.scope === 'page' ? 'page entière' : 'sélection'}`, '', head, ...lines].join('\n');
+}
+function toCSV(rows) {
+  const esc4 = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const lines = [['Type', 'Nom', 'Valeur', 'Statut'].map(esc4).join(';'), ...rows.map(r => [r.type, r.nom, r.valeur, r.statut].map(esc4).join(';'))];
+  return lines.join('\r\n');
+}
+function downloadText(filename, mime, content) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+RENDER.report = () => {
+  const el = $('#v-report'), R = S.R;
+  if (!R || R.needSel) { el.innerHTML = '<div class="empty">Sélectionnez un calque ou un board.</div>'; return; }
+  const rows = reportRows();
+  el.innerHTML = `<h2>Rapport d'accessibilité</h2>
+    <div class="card"><div class="sm">${rows.length} ligne${rows.length > 1 ? 's' : ''} · portée : ${S.scope === 'page' ? 'page entière' : 'sélection'} · aucune donnée envoyée à l'extérieur</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="text-btn" id="r-md">${ic('description', 's')} Exporter en Markdown</button><button class="text-btn" id="r-csv">${ic('description', 's')} Exporter en CSV</button></div></div>
+    ${rows.length ? `<div class="card"><table class="rtable"><thead><tr><th>Type</th><th>Nom</th><th>Valeur</th><th>Statut</th></tr></thead>
+      <tbody>${rows.map(r => `<tr><td>${esc(r.type)}</td><td class="trunc">${esc(r.nom)}</td><td>${esc(r.valeur)}</td><td><span class="pill ${r.statut === 'OK' || r.statut === 'AA' || r.statut === 'AAA' ? 'p' : r.statut === 'Échec' || r.statut === 'Manquant' ? 'f' : 'n'}">${esc(r.statut)}</span></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">Rien à signaler dans cette portée.</div>'}`;
+  const md = $('#r-md'), csv = $('#r-csv');
+  if (md) md.onclick = () => downloadText('rapport-accessibilite.md', 'text/markdown', toMarkdown(rows));
+  if (csv) csv.onclick = () => downloadText('rapport-accessibilite.csv', 'text/csv', toCSV(rows));
 };
 
 // ================================================================ sélection
