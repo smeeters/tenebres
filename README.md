@@ -1,17 +1,12 @@
 # C'est les ténèbres — plugin d'accessibilité pour Penpot
 
 ## Installation
-- [ ] Dans Penpot : `Ctrl + Alt + P` → coller `https://smeeters.github.io/tenebres/manifest.json` → Installer
+- [ ] Node.js ≥ 18
+- [ ] `npm run build` → génère `dist/` (build recommandé par Penpot)
+- [ ] `npm start` → construit puis sert `dist/` sur http://localhost:4400 (avec CORS)
+- [ ] Dans Penpot : `Ctrl + Alt + P` → coller `http://localhost:4400/manifest.json` → Installer
 - [ ] Docker self-hosted : si le gestionnaire de plugins n'apparaît pas, ajouter `enable-plugins` à `PENPOT_FLAGS` (frontend)
-- [ ] Mise à jour : Penpot redemande la permission si le manifeste en liste une nouvelle (ex. `library:read`)
-
-## Développement / mise à jour du code
-- [ ] Node.js ≥ 18 (nécessaire seulement pour builder/tester, pas pour installer le plugin)
-- [ ] Modifier les fichiers dans `src/`
-- [ ] `node build.js` → régénère `dist/` (concatène `core.js` + `main.js` en `plugin.js`, copie le reste)
-- [ ] Copier `dist/` dans `docs/` (dossier servi par GitHub Pages) : `cp -r dist/* docs/`
-- [ ] Committer et pousser sur `main` → GitHub Pages republie automatiquement `https://smeeters.github.io/tenebres/`
-- [ ] Pour l'équipe : même principe avec un dépôt/serveur interne si GitHub n'est pas utilisé — héberger le contenu de `docs/` et partager l'URL du manifest
+- [ ] Pour l'équipe : héberger `dist/` sur un serveur interne et partager l'URL du manifest
 
 ## Interface « Lanterne » (v3)
 - Thème sombre, police Atkinson Hyperlegible (conçue pour la basse vision) et Jersey 10 pour le nom, toutes deux embarquées
