@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>It's Darkness</title>
+  <script type="module" crossorigin src="./index.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/core-CY6wATDs.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-UZnGoN-0.css">
+</head>
+<body>
+<header class="top">
+  <span id="logo"></span><span class="name">It's Darkness</span>
+  <div class="lang" id="lang" role="group">
+    <button data-l="en" aria-pressed="true">EN</button>
+    <button data-l="fr" aria-pressed="false">FR</button>
+  </div>
+  <div class="norm" id="norm" role="group">
+    <button data-n="wcag" aria-pressed="true"><span class="lbl">WCAG</span><span class="sub">standard</span></button>
+    <button data-n="apca" aria-pressed="false"><span class="lbl">APCA</span><span class="sub">advanced</span></button>
+  </div>
+</header>
+
+<nav class="menu" id="menu"></nav>
+
+<main id="main">
+  <section class="view on" id="v-contrast"></section>
+  <section class="view" id="v-legibility"></section>
+  <section class="view" id="v-report"></section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

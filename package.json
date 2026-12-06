@@ -1,0 +1,17 @@
+{
+  "name": "tenebres",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Accessibility plugin for Penpot — contrast, legibility, accessibility report (FR/EN).",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build",
+    "test": "node test/core.test.js"
+  },
+  "devDependencies": {
+    "@penpot/plugin-types": "^1.6.0",
+    "vite": "^8.3.8"
+  },
+  "license": "UNLICENSED"
+}

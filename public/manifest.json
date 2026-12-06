@@ -1,0 +1,13 @@
+{
+  "name": "It's Darkness",
+  "description": "Accessibility checks for Penpot: WCAG & APCA contrast with corrected-color suggestions from your libraries, text-size and alt-text legibility checks, and an exportable Markdown/CSV accessibility report. Available in English and French.",
+  "version": 2,
+  "code": "plugin.js",
+  "icon": "icon.png",
+  "permissions": [
+    "content:write",
+    "library:read",
+    "allow:downloads",
+    "allow:localstorage"
+  ]
+}
