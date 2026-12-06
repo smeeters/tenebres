@@ -6,7 +6,7 @@
   "description": "Accessibility plugin for Penpot — contrast, legibility, accessibility report (FR/EN).",
   "scripts": {
     "dev": "vite build --watch",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.plugin.config.js",
     "test": "node test/core.test.js"
   },
   "devDependencies": {
